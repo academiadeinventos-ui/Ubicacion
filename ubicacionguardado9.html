@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Registro de Eventos</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<style>
+body{
+  font-family:Arial;
+  background:#f4f4f4;
+  padding:30px;
+}
+.box{
+  max-width:580px;
+  margin:auto;
+  background:#fff;
+  padding:20px;
+  border-radius:10px;
+}
+
+input,button{
+  width:100%;
+  padding:10px;
+  margin:6px 0;
+}
+
+button{
+  background:#2b7cff;
+  color:white;
+  border:none;
+  border-radius:6px;
+  cursor:pointer;
+}
+button.sec{background:#4caf50}
+
+#map{
+  height:250px;
+  margin-top:10px;
+  border-radius:8px;
+}
+
+/* DATOS VISIBLES */
+.datos{
+  margin-top:12px;
+  background:#f7f7f7;
+  padding:10px;
+  border-radius:6px;
+  font-size:14px;
+}
+.datos div{margin:4px 0}
+
+/* LISTA */
+.fila{
+  padding:8px;
+  border-bottom:1px solid #ddd;
+  cursor:pointer;
+}
+.fila:hover{background:#eef3ff}
+.header{font-weight:bold;background:#eee}
+
+</style>
+</head>
+
+<body>
+
+<div class="box">
+<h3>📍 Registro de evento</h3>
+
+<input id="evento" placeholder="Evento">
+<input id="latitud" placeholder="Latitud">
+<input id="longitud" placeholder="Longitud">
+
+<button class="sec" onclick="detectar()">📡 Detectar ubicación</button>
+<button onclick="guardar()">💾 Guardar</button>
+
+<div id="map"></div>
+
+<div class="datos">
+  <div><b>Fecha:</b> <span id="vFecha">---</span></div>
+  <div><b>Hora:</b> <span id="vHora">---</span></div>
+  <div><b>Latitud:</b> <span id="vLat">---</span></div>
+  <div><b>Longitud:</b> <span id="vLng">---</span></div>
+  <div><b>Evento:</b> <span id="vEvento">---</span></div>
+</div>
+
+<h4>📋 Registros guardados</h4>
+<div class="fila header">Fecha | Hora | Latitud | Longitud | Evento</div>
+<div id="lista"></div>
+
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const URL="https://script.google.com/macros/s/AKfycbyxW9YqCRT_Ur6TmZZT2tzGv43JBuX2q3fTZFExXeobH0mS_UjviszqRz8HpMA-1CEneg/exec";
+
+/* MAPA */
+let map=L.map('map').setView([-33.45,-70.66],13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+let marker=L.marker([-33.45,-70.66]).addTo(map);
+setTimeout(()=>map.invalidateSize(),300);
+
+function actualizarMapa(lat,lng){
+  marker.setLatLng([lat,lng]);
+  map.setView([lat,lng],15);
+}
+
+/* GEO */
+function detectar(){
+  navigator.geolocation.getCurrentPosition(pos=>{
+    latitud.value=pos.coords.latitude;
+    longitud.value=pos.coords.longitude;
+    actualizarMapa(pos.coords.latitude,pos.coords.longitude);
+  });
+}
+
+/* GUARDAR */
+function guardar(){
+  fetch(URL,{
+    method:"POST",
+    body:JSON.stringify({
+      evento:evento.value,
+      latitud:latitud.value,
+      longitud:longitud.value
+    })
+  }).then(()=>cargar());
+}
+
+/* FORMATEAR FECHA Y HORA */
+function formatearFechaHora(valor){
+  const f=new Date(valor);
+  const fecha=`${String(f.getDate()).padStart(2,'0')}/${String(f.getMonth()+1).padStart(2,'0')}/${f.getFullYear()}`;
+  const hora=`${String(f.getHours()).padStart(2,'0')}:${String(f.getMinutes()).padStart(2,'0')}`;
+  return {fecha,hora};
+}
+
+/* MOSTRAR */
+function mostrar(fecha,hora,lat,lng,evento){
+  vFecha.textContent=fecha;
+  vHora.textContent=hora;
+  vLat.textContent=lat;
+  vLng.textContent=lng;
+  vEvento.textContent=evento;
+}
+
+/* CARGAR REGISTROS */
+function cargar(){
+  fetch(URL)
+    .then(r=>r.json())
+    .then(data=>{
+      lista.innerHTML="";
+      data.reverse().forEach(r=>{
+        const fh=formatearFechaHora(r[0]);
+        const lat=r[1];
+        const lng=r[2];
+        const evento=r[3];
+
+        if(isNaN(lat)||isNaN(lng))return;
+
+        const d=document.createElement("div");
+        d.className="fila";
+        d.textContent=`${fh.fecha} | ${fh.hora} | ${lat} | ${lng} | ${evento}`;
+        d.onclick=()=>{
+          mostrar(fh.fecha,fh.hora,lat,lng,evento);
+          actualizarMapa(lat,lng);
+        };
+        lista.appendChild(d);
+      });
+    });
+}
+
+cargar();
+</script>
+
+</body>
+</html>
